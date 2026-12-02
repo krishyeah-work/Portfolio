@@ -2,7 +2,8 @@
 // • Linked to Bengaluru time: asleep from 11:00 PM to 6:30 AM IST, awake the rest of the day.
 // • First click says hello in the visitor's language (state-level in India, country elsewhere).
 // • Click to chat. Keep clicking fast and Pal's mood climbs: happy, then annoyed (3 quick clicks),
-//   then angry (5 quick clicks), with a calm-down line after. Pal only sleeps at night in Bengaluru;
+//   then angry (5 quick clicks), with a calm-down line after. Three more pokes while angry and Pal bursts into dust,
+//   then gathers itself back together and says it's back. Pal only sleeps at night in Bengaluru;
 //   triple-click a sleeping Pal for an "emergency" wake-up. Circle the cursor around Pal twice and it gets dizzy.
 // Markup: <span data-pal></span>. Character, lines and interactions from Krishna's Pal prototype.
 
@@ -220,10 +221,95 @@
     showBubble(angryLines[angryIndex++ % angryLines.length], 2000);
     clearTimeout(calmTimer);
     calmTimer = setTimeout(() => {
-      awakeClicks.length = 0;
+      awakeClicks.length = 0; angryPokes = 0;
       updateEyes();
       if (!isSleeping) showBubble(calmLines[calmIndex++ % calmLines.length], 1800);
     }, 2650);
+  }
+
+  // ---------- Keep poking an angry Pal and it bursts into dust ----------
+  // Three more pokes while Pal is angry: Pal breaks into tiny pixels that fly apart and drift like dust; after about
+  // three seconds they float back together and Pal says it's back. The pixels are taken from Pal's own glyphs (drawn
+  // on a canvas where they sit, then read back), so the dust is Pal's shape and colour. BURST sets how far the dust flies
+  // (0 to 1; chosen at 0.6). Nothing happens with reduced motion: Pal just stays angry.
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const BURST = 0.6;
+  const backLines = ["I'm back!", "Ta-da. Back in one piece.", "Reassembled. Mostly.", "Did you miss me?", "Okay, I'm back. Gently now."];
+  let angryPokes = 0, bursting = false, backIndex = 0;
+  const rgb = (c) => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+  function burst(amt = BURST) {
+    bursting = true; angryPokes = 0;
+    clearTimeout(calmTimer); clearTimeout(bubbleTimer); clearTimeout(fadeTimer);
+    bubble.classList.remove("visible", "fadeout");
+    pal.classList.remove("shake");
+    const W = 560, H = 400, pr = pal.getBoundingClientRect();
+    const left = pr.left + pr.width / 2 - W / 2, top = pr.top + pr.height / 2 - H / 2; // the canvas, in window coordinates
+    // the colour Pal will come back in (calm), read before sampling the angry glyphs
+    const angryNow = pal.classList.contains("angry");
+    pal.classList.remove("angry"); const calm = rgb(getComputedStyle(pal).color); if (angryNow) pal.classList.add("angry");
+    const off = document.createElement("canvas"); off.width = W; off.height = H;
+    const o = off.getContext("2d", { willReadFrequently: true });
+    const parts = [], STEP = 1; // every pixel of Pal becomes a speck
+    pal.querySelectorAll(".ear, .side, .eye").forEach((el) => {
+      const text = el.textContent.trim(); if (!text) return;
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el), col = rgb(cs.color);
+      o.clearRect(0, 0, W, H);
+      o.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; o.textAlign = "center"; o.textBaseline = "middle"; o.fillStyle = "#000";
+      o.fillText(text, r.left - left + r.width / 2, r.top - top + r.height / 2);
+      const x0 = Math.max(0, Math.floor(r.left - left - 4)), x1 = Math.min(W, Math.ceil(r.right - left + 4));
+      const y0 = Math.max(0, Math.floor(r.top - top - 4)), y1 = Math.min(H, Math.ceil(r.bottom - top + 4));
+      const data = o.getImageData(0, 0, W, H).data;
+      for (let y = y0; y < y1; y += STEP) for (let x = x0; x < x1; x += STEP) {
+        if (data[(y * W + x) * 4 + 3] < 70) continue;
+        // a puff: specks leave Pal's centre in every direction, the far ones faster; intensity sets how far
+        const ang = Math.atan2(y - H / 2, x - W / 2) + (Math.random() - 0.5) * 2.2;
+        const sp = (0.5 + Math.random() * 2.3) * (0.35 + amt * 1.5);
+        parts.push({ hx: x, hy: y, x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 0.6 * (0.4 + amt), c: col, s: 1 + Math.random() * 0.8, d: Math.random() * 180, ph: Math.random() * 6.28 });
+      }
+    });
+    if (!parts.length) { bursting = false; getAngry(Date.now()); return; }
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const cv = document.createElement("canvas");
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.cssText = `position:absolute;left:${left + scrollX}px;top:${top + scrollY}px;width:${W}px;height:${H}px;pointer-events:none;z-index:80`;
+    document.body.append(cv);
+    const g = cv.getContext("2d"); g.scale(dpr, dpr);
+    pal.style.visibility = "hidden";
+    const t0 = performance.now(), FLY = 2700, BACK = 3000, DONE = 3750;
+    let starts = null;
+    const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const frame = (now) => {
+      const t = now - t0;
+      g.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        let a = 1, c = p.c;
+        if (t < BACK) {
+          // flying apart, then drifting like dust: drag, a little gravity, a slow sway
+          if (t < FLY) { p.vx *= 0.95; p.vy = p.vy * 0.95 + 0.012; } // drag, and only a little gravity: dust hangs in the air
+          else { p.vx *= 0.9; p.vy *= 0.9; }
+          p.x += p.vx + Math.sin(t / 380 + p.ph) * 0.15; p.y += p.vy + Math.cos(t / 520 + p.ph) * 0.06;
+          a = Math.max(0.55, 1 - t / 1800);
+        } else {
+          if (!starts) starts = parts.map((q) => [q.x, q.y]);
+          const k = ease(Math.min(1, Math.max(0, (t - BACK - p.d) / (DONE - BACK - 160))));
+          const [sx, sy] = starts[parts.indexOf(p)];
+          p.x = sx + (p.hx - sx) * k; p.y = sy + (p.hy - sy) * k;
+          a = 0.5 + 0.5 * k;
+          c = p.c.map((v, i) => Math.round(v + (calm[i] - v) * k));
+        }
+        g.globalAlpha = a; g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+        g.fillRect(p.x, p.y, p.s, p.s);
+      }
+      if (t < DONE) { requestAnimationFrame(frame); return; }
+      cv.remove();
+      pal.style.visibility = "";
+      angryUntil = annoyedUntil = 0; awakeClicks.length = 0; bursting = false;
+      if (!isSleeping) { happyUntil = Date.now() + 1600; setTimeout(updateEyes, 1650); }
+      updateEyes();
+      showBubble(backLines[backIndex++ % backLines.length], 2000);
+    };
+    requestAnimationFrame(frame);
   }
 
   function handleAwakeClick() {
@@ -231,7 +317,11 @@
     awakeClicks.push(now);
     while (awakeClicks.length && now - awakeClicks[0] > 1400) awakeClicks.shift();
     const quick = awakeClicks.length;
-    if (now < angryUntil || quick >= 5) { getAngry(now); return; }
+    if (now < angryUntil || quick >= 5) {
+      if (now < angryUntil) angryPokes++;
+      if (angryPokes >= 3 && !reduceMotion) { burst(); return; } // three more pokes while angry: Pal bursts into dust
+      getAngry(now); return;
+    }
     if (quick >= 3) {
       annoyedUntil = now + 1600;
       updateEyes();
@@ -259,7 +349,7 @@
   let clickCount = 0;
   target.addEventListener("click", () => {
     clickCount++;
-    if (wakingFromSleep) return;
+    if (wakingFromSleep || bursting) return;
     if (isSleeping) {
       const now = Date.now();
       sleepingClicks.push(now);

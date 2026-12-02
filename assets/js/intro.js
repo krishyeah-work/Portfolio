@@ -15,11 +15,28 @@
   try { sessionStorage.setItem("introPlayed", "1"); } catch (e) { /* storage blocked: it plays each time */ }
 
   // ---------- my name, on Home: back to the top, no reload ----------
-  document.querySelector(".brand")?.addEventListener("click", (e) => {
+  // Click it a few times in a row (3 within 3 s) and a small note says you're already here.
+  const brand = document.querySelector(".brand");
+  let brandClicks = [], noteTimer = 0;
+  brand?.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // a new tab still works as usual
     e.preventDefault();
     if (location.hash) history.replaceState(null, "", location.pathname);
     scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    const now = Date.now();
+    brandClicks = brandClicks.filter((t) => now - t < 3000).concat(now);
+    if (brandClicks.length < 3) return;
+    brandClicks = [];
+    let note = document.querySelector(".home-note");
+    if (!note) {
+      note = document.createElement("span");
+      note.className = "home-note"; note.setAttribute("role", "status");
+      brand.parentElement.append(note);
+    }
+    note.textContent = "You're already home 🙂";
+    note.classList.remove("is-on"); void note.offsetWidth; note.classList.add("is-on");
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => note.classList.remove("is-on"), 2200);
   });
 
   // ---------- copy the email address ----------

@@ -43,6 +43,9 @@ assets/
   js/about.js                  About page: the entrance (photo in the middle, then into place), the travel ring (turns, stops on hover, drag to spin; the caption scrambles), its viewer
                                (photos grow out of the ring and slide sideways), the Spotify player (on "Listen here")
   js/clock.js                  Live Bengaluru clock, 12-hour, with sliding digits ([data-clock])
+  js/k-morph.js                The K in the middle of the header (<k-morph class="brand-mark">, every page with the header): pills that
+                               form the K; hover and the person waves, a press (or Enter/Space) plays the next creature. Tune it only
+                               through DEFAULT_CONFIG at the top (colours, motion, which creatures, how far they roam). Place/size: .brand-mark in base.css
   js/pal.js                    Pal: asleep 11:00 PM–6:30 AM IST, local-language hello ([data-pal]); ?pal=awake|asleep to preview
   js/reveal.js                 Case studies: title text effect ([data-text-fade]) and in-view reveal
   js/toc.js                    Highlights the case-study contents link in view; on scroll "All work" joins the contents
@@ -103,6 +106,7 @@ portfolio-context/             Brief, case-study notes, decisions log (local onl
 | Anything shared by all case studies | `assets/css/case-study.css` |
 | Colours (both themes), fonts, header, footer | `assets/css/base.css` |
 | Pal's lines, greetings or sleep hours | `assets/js/pal.js` |
+| The K in the header: its colours, creatures, how far they roam; its size or place | `DEFAULT_CONFIG` in `assets/js/k-morph.js`; `.brand-mark` in `assets/css/base.css` |
 | Clock | `assets/js/clock.js` + `assets/css/footer-live.css` |
 | Home page | `index.html` + `assets/css/home.css` |
 | How the header glides between pages (timing, which parts move) | "moving between pages" in `assets/css/base.css`; the fallback is the last block of `assets/js/site.js` |

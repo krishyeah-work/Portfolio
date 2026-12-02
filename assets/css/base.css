@@ -149,7 +149,10 @@ a:hover { color: var(--accent); }
 
 /* ---------- header ---------- */
 .site-header { position: sticky; top: 0; z-index: 50; background: rgba(var(--bg-rgb), 0.82); backdrop-filter: saturate(140%) blur(12px); -webkit-backdrop-filter: saturate(140%) blur(12px); } /* no line under it: the bar is only felt once the page scrolls beneath */
-.site-header .wrap { display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
+.site-header .wrap { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
+/* Krishna's K (k-morph.js): its own control in the middle of the bar. Hover waves; a press plays the next creature.
+   Absolute, so it takes no room from the name or the nav; the creatures draw outside its box (nothing here clips). */
+.brand-mark { position: absolute; left: 50%; top: 50%; translate: -50% -50%; --k-morph-size: 2.75rem; z-index: 2; }
 .brand { display: inline-flex; align-items: center; margin-right: auto; text-decoration: none; font-weight: 500; font-size: 0.95rem; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
 .brand:hover { color: var(--accent); }
 .nav { position: relative; display: flex; gap: clamp(0px, 0.8vw, 0.75rem); font-size: 0.92rem; }
@@ -290,13 +293,14 @@ a:hover { color: var(--accent); }
 .brand { view-transition-name: site-brand; }
 .nav { view-transition-name: site-nav; }
 .header-tools { view-transition-name: site-tools; }
+.brand-mark { view-transition-name: brand-mark; }
 ::view-transition-group(site-brand), ::view-transition-group(site-nav), ::view-transition-group(site-tools) { animation-duration: 0.75s; animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1); } /* eases out of one place and into the other */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; }
 /* phones: the header sits in the same place on every page, and the folded-away menu would otherwise be caught in the
    transition and flash, blurred, under the header. So no transition at all there. Same with reduced motion. */
 @media (max-width: 699px), (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
-  .brand, .nav, .header-tools { view-transition-name: none; }
+  .brand, .nav, .header-tools, .brand-mark { view-transition-name: none; }
 }
 
 /* ---------- back to top ---------- */
